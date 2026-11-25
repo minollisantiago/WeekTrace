@@ -29,13 +29,13 @@
 3. Run collection, excluding this report-generation session explicitly:
 
    ```sh
-   weektrace collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
+   PATH="/home/santiago/.opencode/bin:$PATH" weektrace collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
    ```
 
    Without a locally installed binary, run this from the built checkout instead:
 
    ```sh
-   node dist/cli.js collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
+   PATH="/home/santiago/.opencode/bin:$PATH" node dist/cli.js collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
    ```
 
    For an explicit week, replace `--previous-week` with `--week YYYY-MM-DD`.
@@ -113,6 +113,27 @@
     explicit follow-ups, and coverage gaps. Explain that the downloaded HTML opens
     directly in a browser.
 
+## Executable PATH in service jobs
+
+Kimaki/service scheduled jobs inherit a different environment from an interactive
+shell. On this installation, the verified fix is to explicitly prefix PATH with
+`/home/santiago/.opencode/bin:$PATH` on the actual child invocation that collects
+evidence, so it can find the `opencode` executable:
+
+```sh
+PATH="/home/santiago/.opencode/bin:$PATH" node ~/.calendar/dist/cli.js collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
+```
+
+Apply the same prefix to `weektrace collect` and to `report`, which also collects.
+Setting or exporting PATH in a scheduler pre-run step may not persist to later
+agent shell calls: those calls can be separate child processes with their own
+inherited environment. Put the prefix on each actual collection invocation rather
+than relying on an interactive shell profile or a previous pre-run export.
+
+Local `routines/` files are Git-ignored, so this tracked document and `AGENTS.md`
+are the durable guidance for human operators and coding agents. Preserve existing
+local routines and schedules unless the user explicitly requests changes.
+
 ## Scheduling and personal deployment
 
 Kimaki recurring prompts or OS cron/task schedulers invoke the same CLI. Kimaki cron
@@ -151,7 +172,7 @@ When the agent's working directory is another delivery project, use
 the built CLI's absolute path rather than a relative `dist/cli.js`:
 
 ```sh
-node ~/.calendar/dist/cli.js collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
+PATH="/home/santiago/.opencode/bin:$PATH" node ~/.calendar/dist/cli.js collect --previous-week --exclude-session CURRENT_RUN_SESSION_ID
 node ~/.calendar/dist/cli.js render --previous-week --exclude-session CURRENT_RUN_SESSION_ID
 ```
 
@@ -162,7 +183,7 @@ engine.
 For an on-demand rolling report from any delivery project:
 
 ```sh
-node ~/.calendar/dist/cli.js report --last-days 7 --exclude-session CURRENT_RUN_SESSION_ID
+PATH="/home/santiago/.opencode/bin:$PATH" node ~/.calendar/dist/cli.js report --last-days 7 --exclude-session CURRENT_RUN_SESSION_ID
 ```
 
 For a curated range, substitute `--from YYYY-MM-DD --to YYYY-MM-DD` into both
