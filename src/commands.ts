@@ -1,6 +1,7 @@
 import { goke } from 'goke'
 import { z } from 'zod'
 import { run } from './run.ts'
+import { cleanup } from './cleanup.ts'
 
 export const cli = goke('weektrace')
 for (const mode of ['report', 'collect', 'render'] as const) {
@@ -29,5 +30,14 @@ for (const mode of ['report', 'collect', 'render'] as const) {
       if (result.gaps.length) console.warn('Report coverage is partial. Inspect gaps in the output before interpreting an empty range.')
     })
 }
+cli.command('cleanup', 'Delete generated reports older than 14 days; retain evidence and the newest report')
+  .option('--data-dir <path>', z.string().describe('Runtime storage directory (cleans its weeks folder only)'))
+  .option('--dry-run', 'List expired reports without deleting files')
+  .action(async (options, { console, process }) => {
+    const result = await cleanup(options)
+    if (result instanceof Error) { console.error(result.message); process.exit(1); return }
+    console.log(JSON.stringify(result, null, 2))
+    if (result.errors.length) process.exit(1)
+  })
 cli.help()
 cli.completions()

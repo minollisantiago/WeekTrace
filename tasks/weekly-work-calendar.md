@@ -79,53 +79,23 @@ A successful launcher command confirms the open request, not visual verification
 Report any launcher failure separately, retain the HTML, and still deliver the
 attachment. Do not install browsers or restart desktop/bot services during a run.
 
-## Two-day local report retention for scheduled runs
+## Fourteen-day local report retention
 
-When requested by a scheduled routine, after verifying and successfully attaching
-the current report, delete only generated HTML and adjacent Markdown reports in
-`~/.calendar/weeks/` whose modification times are older than 48 hours. Use file
-modification time, not dates in filenames (a newly generated weekly report covers
-older dates). Always preserve the current report and its Markdown. Skip cleanup
-if generation, verification, or attachment fails; a browser-launch failure alone
-does not block cleanup. Never delete evidence caches, summaries in `evidence/`,
-preferences, subdirectories, symlinks, or unrelated files. Discord attachments are
-not removed. Cleanup happens after successful runs, not while the host is offline.
-
-Run this with the exact current HTML path, using Node.js:
+Cleanup is a separate daily maintenance routine, independent of report delivery.
+Do not perform ad-hoc deletion in report runs. Use the tested CLI on demand:
 
 ```sh
-node --input-type=module - /absolute/path/to/generated-report.html <<'JS'
-import { lstat, readdir, realpath, unlink } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import path from 'node:path';
-
-const directory = path.join(homedir(), '.calendar', 'weeks');
-// Refuse a redirected output directory or current report outside the default folder.
-if (!(await lstat(directory)).isDirectory()) throw new Error('Expected report directory');
-const root = await realpath(directory);
-if (root !== directory) throw new Error('Refusing redirected report directory');
-const current = await realpath(process.argv[2]);
-if (path.dirname(current) !== root || !current.endsWith('.html')) {
-  throw new Error('Current HTML must be in the default report directory');
-}
-if (!(await lstat(current)).isFile()) throw new Error('Expected current HTML file');
-const preserve = new Set([current, current.replace(/\.html$/, '.md')]);
-const cutoff = Date.now() - 48 * 60 * 60 * 1000;
-const generated = /^\d{4}-\d{2}-\d{2}(?:_to_\d{4}-\d{2}-\d{2})?\.(?:html|md)$/;
-for (const name of await readdir(root)) {
-  if (!generated.test(name)) continue;
-  const file = path.join(root, name);
-  if (preserve.has(file)) continue;
-  const info = await lstat(file);
-  if (!info.isFile() || info.mtimeMs >= cutoff) continue;
-  await unlink(file);
-  console.log(`Deleted expired report: ${name}`);
-}
-JS
+node ~/.calendar/dist/cli.js cleanup --dry-run
+node ~/.calendar/dist/cli.js cleanup
 ```
 
-If cleanup fails, retain remaining files and report the cleanup error separately;
-do not describe an already delivered report as undelivered.
+Only date-keyed HTML/Markdown in `DATA_DIR/weeks/` is eligible. Both companions
+must be older than 14 days by modification time. Always retain the newest report
+pair. Evidence JSON, curated summaries, preferences, symlinks, subdirectories,
+unrelated files, and Discord attachments remain untouched. Redirected directories
+are refused. `--data-dir` selects another runtime root; custom output directories
+are deliberately not traversed. Failures exit nonzero and list partial results.
+Offline hosts catch up on the next run; expiration is not an exact-time guarantee.
 
 A report run does not edit application code, initialize/commit/push repositories,
 publish reports to a public service, or change schedules. Deliver the HTML and

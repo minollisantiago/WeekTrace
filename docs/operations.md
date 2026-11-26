@@ -152,9 +152,15 @@ than a channel named in historical instructions. If destination editing is not
 supported, create one replacement and remove the old routine before the next run;
 preserve its schedule and options and verify that only one remains.
 
-Optional browser opening and 48-hour report retention are described in the shared
-task. Enable them only when requested. Browser-launch failures are separate from
-attachment failures; failed attachment delivery preserves reports for retry.
+Optional browser opening and fourteen-day report retention are described in the
+shared task. Enable automation only when requested. Cleanup uses `weektrace cleanup`
+(preview with `--dry-run`) in a separate daily maintenance job, independent of
+delivery. It retains evidence and curated summaries as the structured archive;
+SQLite and duplicate full transcripts are not needed for current retention.
+Overlapping report snapshots must not be summed for analytics: deduplicate source
+sessions/commits and calculate activity over the requested dates instead.
+Browser-launch failures are separate from attachment failures; failed attachment
+delivery preserves the current report for retry.
 
 For a new deployment, install the local tarball, configure source registrations and
 timezone, verify an explicit week and a previous-week invocation, then configure
